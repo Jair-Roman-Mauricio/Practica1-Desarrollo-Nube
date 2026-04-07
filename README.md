@@ -53,19 +53,57 @@ Reinicia tu computadora cuando termine.
 > Todos los comandos se ejecutan desde la carpeta raíz del proyecto.  
 > **macOS:** usa la Terminal. **Windows:** usa PowerShell.
 
-### Paso 1 — Construir la imagen
+### Paso 1 — Clonar el repositorio
 
 ```bash
-docker build -f Dockerfile.multistage -t insta-downloader .
+git clone https://github.com/Jair-Roman-Mauricio/practica1-desarrollo-nube.git
+cd practica1-desarrollo-nube
 ```
 
-Esto descarga la imagen base, instala todas las dependencias y compila la app dentro del contenedor.  
-La **primera vez tarda varios minutos**. Las siguientes veces es mucho más rápido gracias al cache.
+> Si no tienes Git, descarga el proyecto como ZIP desde el repositorio, extráelo y abre una terminal en esa carpeta.
 
-### Paso 2 — Correr el contenedor
+---
 
+### Paso 2 — Elegir y construir una imagen
+
+El proyecto incluye tres Dockerfiles. Todas producen la misma aplicación, la diferencia es el tamaño final de la imagen. Ejecuta **uno** de los siguientes comandos:
+
+**Opción A — Multi-stage** ✅ Recomendado (~300 MB)
 ```bash
-docker run -p 3001:3001 insta-downloader
+docker build -f Dockerfile.multistage -t insta-downloader:multistage .
+```
+
+**Opción B — Optimizado** (~400 MB)
+```bash
+docker build -f Dockerfile.optimizado -t insta-downloader:optimizado .
+```
+
+**Opción C — Básico** (~1.5 GB)
+```bash
+docker build -f Dockerfile -t insta-downloader:basic .
+```
+
+La **primera vez tarda varios minutos** porque descarga la imagen base e instala las dependencias. Las siguientes veces es mucho más rápido gracias al cache.
+
+---
+
+### Paso 3 — Correr el contenedor
+
+Usa el comando correspondiente a la imagen que construiste:
+
+**Multi-stage:**
+```bash
+docker run -p 3001:3001 insta-downloader:multistage
+```
+
+**Optimizado:**
+```bash
+docker run -p 3001:3001 insta-downloader:optimizado
+```
+
+**Básico:**
+```bash
+docker run -p 3001:3001 insta-downloader:basic
 ```
 
 Cuando veas esto en la terminal, la app está lista:
@@ -73,7 +111,9 @@ Cuando veas esto en la terminal, la app está lista:
 Servidor corriendo en http://localhost:3001
 ```
 
-### Paso 3 — Abrir la aplicación
+---
+
+### Paso 4 — Abrir la aplicación
 
 Abre tu navegador y ve a:
 ```
@@ -81,6 +121,15 @@ http://localhost:3001
 ```
 
 Para detener la aplicación presiona `Ctrl + C` en la terminal.
+
+---
+
+## Comparar el tamaño de las imágenes
+
+Si construiste más de una imagen, puedes ver y comparar sus tamaños con:
+```bash
+docker images insta-downloader
+```
 
 ---
 
@@ -102,24 +151,6 @@ https://www.instagram.com/reels/XXXXXXX/
 ```
 
 > ⚠️ Solo funciona con publicaciones y reels de cuentas **públicas**.
-
----
-
-## Sobre los Dockerfiles
-
-El proyecto incluye tres versiones del Dockerfile. Todas producen la misma aplicación funcional, la diferencia está en el tamaño final de la imagen:
-
-| Archivo | Tamaño aprox. | Descripción |
-|---|---|---|
-| `Dockerfile` | ~1.5 GB | Imagen base Debian completa, más simple de leer |
-| `Dockerfile.optimizado` | ~400 MB | Usa Alpine Linux, imagen más ligera |
-| `Dockerfile.multistage` | ~300 MB | Build en 3 etapas, imagen final mínima (**recomendado**) |
-
-Para construir con un Dockerfile distinto, reemplaza el nombre en el comando del Paso 1:
-```bash
-docker build -f Dockerfile.optimizado -t insta-downloader .
-docker build -f Dockerfile            -t insta-downloader .
-```
 
 ---
 
