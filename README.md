@@ -68,17 +68,17 @@ cd practica1-desarrollo-nube
 
 El proyecto incluye tres Dockerfiles. Todas producen la misma aplicación, la diferencia es el tamaño final de la imagen. Ejecuta **uno** de los siguientes comandos:
 
-**Opción A — Multi-stage** ✅ Recomendado (~300 MB)
+**Opción A — Multi-stage**
 ```bash
 docker build -f Dockerfile.multistage -t insta-downloader:multistage .
 ```
 
-**Opción B — Optimizado** (~400 MB)
+**Opción B — Optimizado**
 ```bash
 docker build -f Dockerfile.optimizado -t insta-downloader:optimizado .
 ```
 
-**Opción C — Básico** (~1.5 GB)
+**Opción C — Básico**
 ```bash
 docker build -f Dockerfile -t insta-downloader:basic .
 ```
