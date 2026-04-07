@@ -1,0 +1,71 @@
+# ============================================================
+# Dockerfile.multistage — Build multi-etapa
+# Etapas:
+#   1. frontend-builder  → compila React (node_modules del build NO van al final)
+#   2. backend-deps      → instala solo dependencias de producción del backend
+#   3. production        → imagen final mínima (Alpine), solo lo necesario
+#
+# Resultado: imagen final ~3-4× más pequeña que el Dockerfile básico
+# ============================================================
+
+# ── Etapa 1: compilar el frontend ──────────────────────────
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /app/frontend
+
+# Instalar dependencias (cache bust solo si package.json cambia)
+COPY frontend/package*.json ./
+RUN npm ci
+
+# Copiar fuente y compilar
+COPY frontend/ ./
+RUN npm run build
+
+
+# ── Etapa 2: dependencias de producción del backend ────────
+FROM node:20-alpine AS backend-deps
+
+WORKDIR /app/backend
+
+COPY backend/package*.json ./
+# npm ci --omit=dev: NO instala devDependencies (p.ej. nodemon)
+RUN npm ci --omit=dev
+
+
+# ── Etapa 3: imagen de producción ──────────────────────────
+FROM node:20-alpine AS production
+
+# yt-dlp solo va en la imagen final (no se necesita en las etapas de build)
+RUN apk add --no-cache python3 py3-pip ffmpeg && \
+    pip3 install --break-system-packages yt-dlp
+
+# Usuario sin privilegios
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+WORKDIR /app
+
+# Copiar node_modules de producción desde la etapa 2
+COPY --from=backend-deps /app/backend/node_modules ./backend/node_modules
+
+# Copiar código fuente del backend
+COPY backend/ ./backend/
+
+# Copiar el build del frontend (sin el proyecto fuente ni node_modules)
+COPY --from=frontend-builder /app/frontend/build ./backend/public
+
+# Ajustar propietario
+RUN chown -R appuser:appgroup /app
+USER appuser
+
+# Metadatos
+LABEL maintainer="tu-nombre" \
+      version="1.0" \
+      description="Instagram Video Downloader — producción"
+
+EXPOSE 3001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:3001/health || exit 1
+
+WORKDIR /app/backend
+CMD ["node", "server.js"]

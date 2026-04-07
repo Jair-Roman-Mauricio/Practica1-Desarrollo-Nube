@@ -1,0 +1,50 @@
+# ============================================================
+# Dockerfile.optimizado — Imagen optimizada (single-stage)
+# Mejoras:
+#   · Imagen base Alpine (más ligera)
+#   · npm ci en lugar de npm install (reproducible, más rápido)
+#   · Solo dependencias de producción en el backend
+#   · Capas ordenadas de menos a más cambiante (mejor cache)
+#   · Usuario sin privilegios (seguridad)
+#   · WORKDIR semántico
+# ============================================================
+
+FROM node:20-alpine
+
+# ---------- yt-dlp + ffmpeg ----------
+RUN apk add --no-cache python3 py3-pip ffmpeg && \
+    pip3 install --break-system-packages yt-dlp
+
+# Usuario no-root para seguridad
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+WORKDIR /app
+
+# ---------- Dependencias backend (producción) ----------
+# Se copian solo los manifiestos para aprovechar el cache de Docker.
+# Esta capa se invalida solo si package.json cambia.
+COPY backend/package*.json ./backend/
+RUN npm ci --omit=dev --prefix backend
+
+# ---------- Dependencias frontend (incluye devDeps para el build) ----------
+COPY frontend/package*.json ./frontend/
+RUN npm ci --prefix frontend
+
+# ---------- Código fuente ----------
+COPY backend/ ./backend/
+COPY frontend/ ./frontend/
+
+# ---------- Build de React ----------
+RUN npm run build --prefix frontend && \
+    cp -r frontend/build backend/public && \
+    rm -rf frontend          # elimina src y node_modules del frontend
+
+# ---------- Permisos ----------
+RUN chown -R appuser:appgroup /app
+USER appuser
+
+# ---------- Puerto y arranque ----------
+EXPOSE 3001
+
+WORKDIR /app/backend
+CMD ["node", "server.js"]
